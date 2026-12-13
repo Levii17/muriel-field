@@ -1,25 +1,215 @@
 {% extends "base.html" %}
 {% from "_macros.html" import status_badge %}
 {% block title %}Jobs{% endblock %}
+
 {% block content %}
-<div class="head"><h1>My jobs</h1><a class="btn primary" href="{{ url_for('jobs.new') }}">New job</a></div>
+{% set summary = namespace(active=0, tested=0, reported=0, defects=0) %}
+{% for job in jobs %}
+  {% if job['status'] in ['draft', 'in_progress'] %}
+    {% set summary.active = summary.active + 1 %}
+  {% elif job['status'] == 'tested' %}
+    {% set summary.tested = summary.tested + 1 %}
+  {% elif job['status'] == 'reported' %}
+    {% set summary.reported = summary.reported + 1 %}
+  {% endif %}
+  {% set summary.defects = summary.defects + job['open_defects'] %}
+{% endfor %}
+
+<section class="dashboard-page" aria-labelledby="dashboard-title">
+  <header class="dashboard-heading">
+    <div>
+      <p class="eyebrow">FIELD OPERATIONS</p>
+      <h1 id="dashboard-title">Jobs</h1>
+      <p class="dashboard-intro">A clear view of your inspections, progress and outstanding work.</p>
+    </div>
+    <a class="btn primary dashboard-new-job" href="{{ url_for('jobs.new') }}">
+      <span class="button-plus" aria-hidden="true">+</span>
+      New job
+    </a>
+  </header>
+
+  <section class="dashboard-stats" aria-label="Job overview">
+    <article class="stat-card stat-total">
+      <div class="stat-topline"><span class="stat-label">Total jobs</span><span class="stat-marker" aria-hidden="true"></span></div>
+      <p class="stat-value">{{ jobs|length }}</p>
+      <p class="stat-note">All inspection records</p>
+    </article>
+    <article class="stat-card stat-active">
+      <div class="stat-topline"><span class="stat-label">Active jobs</span><span class="stat-marker" aria-hidden="true"></span></div>
+      <p class="stat-value">{{ summary.active }}</p>
+      <p class="stat-note">Draft and in progress</p>
+    </article>
+    <article class="stat-card stat-tested">
+      <div class="stat-topline"><span class="stat-label">Tested</span><span class="stat-marker" aria-hidden="true"></span></div>
+      <p class="stat-value">{{ summary.tested }}</p>
+      <p class="stat-note">Ready for final report</p>
+    </article>
+    <article class="stat-card stat-defects{% if summary.defects %} has-issues{% endif %}">
+      <div class="stat-topline"><span class="stat-label">Open defects</span><span class="stat-marker" aria-hidden="true"></span></div>
+      <p class="stat-value">{{ summary.defects }}</p>
+      <p class="stat-note">Items needing attention</p>
+    </article>
+  </section>
+
+  <section class="jobs-panel" aria-labelledby="jobs-list-title">
+    <div class="jobs-panel-heading">
+      <div>
+        <h2 id="jobs-list-title">Your jobs</h2>
+        <p class="muted">Open a job to review circuits, readings and defects.</p>
+      </div>
+      {% if jobs %}
+      <span class="job-total-pill">{{ jobs|length }} {{ 'job' if jobs|length == 1 else 'jobs' }}</span>
+      {% endif %}
+    </div>
+
+    {% if jobs %}
+    <div class="job-tools">
+      <label class="job-search">
+        <span class="sr-only">Search jobs</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg>
+        <input id="jobs-search" type="search" placeholder="Search jobs, clients or sites…" autocomplete="off">
+      </label>
+      <label class="job-filter">
+        <span class="sr-only">Filter by status</span>
+        <select id="jobs-status">
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="in_progress">In progress</option>
+          <option value="tested">Tested</option>
+          <option value="reported">Reported</option>
+        </select>
+      </label>
+      <label class="job-sort">
+        <span class="sr-only">Sort jobs</span>
+        <select id="jobs-sort">
+          <option value="newest">Most recent</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">Title A–Z</option>
+          <option value="defects">Most defects</option>
+        </select>
+      </label>
+    </div>
+
+    <p class="jobs-result-count" id="jobs-result-count" aria-live="polite">Showing {{ jobs|length }} {{ 'job' if jobs|length == 1 else 'jobs' }}</p>
+
+    <div class="job-list" id="job-list">
+      <div class="job-list-header" aria-hidden="true">
+        <span>Job / site</span>
+        <span>Client</span>
+        <span>Status</span>
+        <span>Open defects</span>
+        <span>Created</span>
+        <span></span>
+      </div>
+      {% for j in jobs %}
+      <article
+        class="job-row"
+        data-search="{{ (j['title'] ~ ' ' ~ j['client_display'] ~ ' ' ~ j['site_address'])|lower }}"
+        data-status="{{ j['status'] }}"
+        data-defects="{{ j['open_defects'] }}"
+        data-created="{{ j['created_at'] }}"
+        data-title="{{ j['title']|lower }}"
+      >
+        <div class="job-primary">
+          <a class="job-title" href="{{ url_for('jobs.detail', job_id=j['id']) }}">{{ j['title'] }}</a>
+          <span class="job-site">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10.2c0 5.1-8 11-8 11s-8-5.9-8-11a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+            {{ j['site_address'] }}
+          </span>
+        </div>
+        <div class="job-client" data-label="Client">{{ j['client_display'] }}</div>
+        <div class="job-status" data-label="Status">{{ status_badge(j['status'], labels) }}</div>
+        <div class="job-defects" data-label="Open defects">
+          {% if j['open_defects'] %}
+            <span class="defect-count">{{ j['open_defects'] }} <span>{{ 'issue' if j['open_defects'] == 1 else 'issues' }}</span></span>
+          {% else %}
+            <span class="defect-clear">None</span>
+          {% endif %}
+        </div>
+        <div class="job-created" data-label="Created">{{ j['created_at']|localtime("%d %b %Y") }}</div>
+        <div class="job-open"><a href="{{ url_for('jobs.detail', job_id=j['id']) }}" aria-label="Open {{ j['title'] }}">Open <span aria-hidden="true">→</span></a></div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="jobs-no-results" id="jobs-no-results" hidden>
+      <span class="no-results-mark" aria-hidden="true">⌕</span>
+      <h3>No matching jobs</h3>
+      <p>Try a different search term or status filter.</p>
+      <button class="btn" id="clear-job-filters" type="button">Clear filters</button>
+    </div>
+    {% else %}
+    <div class="dashboard-empty-state">
+      <div class="empty-state-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><rect x="8" y="7" width="32" height="35" rx="4"></rect><path d="M17 16h14M17 23h14M17 30h8"></path><path d="M33 4v7M15 4v7"></path></svg>
+      </div>
+      <h3>Your job list is empty</h3>
+      <p>Create a client record first, then add your first inspection job.</p>
+      <div class="empty-state-actions">
+        <a class="btn primary" href="{{ url_for('clients.index') }}">Add a client</a>
+        <a class="text-link" href="{{ url_for('jobs.new') }}">Create a job</a>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
 {% if jobs %}
-<div class="scroll"><table>
-  <thead><tr><th>Job</th><th>Client</th><th>Site</th><th>Status</th><th>Open defects</th><th>Created</th></tr></thead>
-  <tbody>
-  {% for j in jobs %}
-    <tr>
-      <td><a href="{{ url_for('jobs.detail', job_id=j['id']) }}">{{ j['title'] }}</a></td>
-      <td>{{ j['client_display'] }}</td>
-      <td>{{ j['site_address'] }}</td>
-      <td>{{ status_badge(j['status'], labels) }}</td>
-      <td>{% if j['open_defects'] %}<strong>{{ j['open_defects'] }}</strong>{% else %}0{% endif %}</td>
-      <td>{{ j['created_at']|localtime("%d %b %Y") }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% else %}
-<p>No jobs yet. <a href="{{ url_for('clients.index') }}">Add a client</a>, then create your first job.</p>
+<script>
+  (function () {
+    var list = document.getElementById("job-list");
+    var search = document.getElementById("jobs-search");
+    var status = document.getElementById("jobs-status");
+    var sort = document.getElementById("jobs-sort");
+    var count = document.getElementById("jobs-result-count");
+    var empty = document.getElementById("jobs-no-results");
+    var clear = document.getElementById("clear-job-filters");
+    if (!list || !search || !status || !sort) return;
+
+    var rows = Array.prototype.slice.call(list.querySelectorAll(".job-row"));
+
+    function render() {
+      var term = search.value.trim().toLocaleLowerCase();
+      var selectedStatus = status.value;
+      var visible = rows.filter(function (row) {
+        var matchesText = !term || row.dataset.search.indexOf(term) !== -1;
+        var matchesStatus = !selectedStatus || row.dataset.status === selectedStatus;
+        return matchesText && matchesStatus;
+      });
+
+      visible.sort(function (a, b) {
+        if (sort.value === "oldest") return a.dataset.created.localeCompare(b.dataset.created);
+        if (sort.value === "title") return a.dataset.title.localeCompare(b.dataset.title);
+        if (sort.value === "defects") return Number(b.dataset.defects) - Number(a.dataset.defects);
+        return b.dataset.created.localeCompare(a.dataset.created);
+      });
+
+      rows.forEach(function (row) { row.hidden = true; });
+      visible.forEach(function (row) {
+        row.hidden = false;
+        list.appendChild(row);
+      });
+
+      var noun = visible.length === 1 ? "job" : "jobs";
+      count.textContent = "Showing " + visible.length + " of " + rows.length + " " + noun;
+      empty.hidden = visible.length !== 0;
+      list.querySelector(".job-list-header").hidden = visible.length === 0;
+    }
+
+    search.addEventListener("input", render);
+    status.addEventListener("change", render);
+    sort.addEventListener("change", render);
+    clear.addEventListener("click", function () {
+      search.value = "";
+      status.value = "";
+      sort.value = "newest";
+      render();
+      search.focus();
+    });
+    render();
+  }());
+</script>
 {% endif %}
 {% endblock %}
