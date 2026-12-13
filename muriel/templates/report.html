@@ -1,85 +1,465 @@
 {% extends "base.html" %}
 {% from "_macros.html" import result_badge %}
-{% block title %}Inspection record: {{ job['title'] }}{% endblock %}
+
+{% block title %}
+  Inspection record: {{ job['title'] }}
+{% endblock %}
+
 {% block content %}
-<article class="report">
-  <p class="noprint">
-    <a href="{{ url_for('jobs.detail', job_id=job['id']) }}">&larr; Back to job</a>
-    &nbsp; <button class="btn" onclick="window.print()">Print</button>
-  </p>
 
-  <h1>Inspection record</h1>
-  <p class="notice"><strong>This is an inspection record. It is not a certificate of compliance.</strong>
-    Readings are recorded and flagged against the limit values held in the app's limits table; the app does not certify an installation.</p>
+<article class="inspection-report">
+
+  <div class="report-toolbar noprint">
+
+    <a
+      class="report-back-link"
+      href="{{ url_for('jobs.detail', job_id=job['id']) }}">
+
+      &larr; Back to job
+
+    </a>
+
+    <button
+      class="btn primary"
+      type="button"
+      onclick="window.print()">
+
+      Print report
+
+    </button>
+
+  </div>
+
+  <!-- DOCUMENT HEADER -->
+
+  <header class="report-header">
+
+    <div class="report-document-label">
+      <span class="report-document-type">
+        INSPECTION RECORD
+      </span>
+    </div>
+
+    <h1>{{ job['title'] }}</h1>
+
+    <p class="report-site-line">
+      {{ job['site_address'] }}
+    </p>
+
+  </header>
+
+  <!-- DISCLAIMER -->
+
+  <div class="flash error report-important-notice">
+
+    <strong>
+      This is an inspection record. It is not a certificate of compliance.
+    </strong>
+
+    <p>
+      Readings are recorded and flagged against the limit values held
+      in the app's limits table. The app does not certify an installation.
+    </p>
+
+  </div>
+
   {% if job['status'] != 'reported' %}
-  <p class="notice draft"><strong>DRAFT.</strong> This job has not been finalized, so this record may still change.</p>
+
+    <div class="report-draft-notice">
+
+      <strong>Draft record.</strong>
+
+      This job has not been finalized, so the information may still change.
+
+    </div>
+
   {% endif %}
 
-  <table class="kv">
-    <tr><th>Job</th><td>{{ job['title'] }}</td></tr>
-    <tr><th>Site</th><td>{{ job['site_address'] }}</td></tr>
-    <tr><th>Client</th><td>{{ job['client_display'] }}</td></tr>
-    {% if job['client_phone_display'] %}<tr><th>Client phone</th><td>{{ job['client_phone_display'] }}</td></tr>{% endif %}
-    {% if job['client_email_display'] %}<tr><th>Client email</th><td>{{ job['client_email_display'] }}</td></tr>{% endif %}
-    <tr><th>Recorded by</th><td>{{ job['electrician_display'] }}</td></tr>
-    <tr><th>Status</th><td>{{ labels[job['status']] }}</td></tr>
-    <tr><th>Job created</th><td>{{ job['created_at']|localtime }}</td></tr>
-    {% if job['status'] == 'reported' %}<tr><th>Finalized</th><td>{{ job['updated_at']|localtime }}</td></tr>{% endif %}
-  </table>
+  <!-- INSPECTION SUMMARY -->
 
-  <h2>Summary</h2>
-  <p>Readings: {{ summary['pass'] }} pass, {{ summary['flag'] }} flagged, {{ summary['unchecked'] }} unchecked.
-     Open defects: {{ summary['open_defects'] }}.</p>
-  {% if summary['unverified_limits'] %}
-  <p class="notice">Some readings were checked against limit values that have <strong>not</strong> been marked as verified against the applicable standard.</p>
-  {% endif %}
-  {% if summary['unchecked'] %}
-  <p class="notice">{{ summary['unchecked'] }} reading(s) had no matching limit on file and were not checked.</p>
-  {% endif %}
+  <section
+    class="report-section"
+    aria-labelledby="report-summary-heading">
 
-  <h2>Circuits and test readings</h2>
-  {% for c in circuits %}
-  <section class="avoid-break">
-    <h3>{{ c['name'] }}
-      <span class="muted">{{ c['protection_type'] or '' }}{% if c['protection_rating_a'] %} {{ c['protection_rating_a'] }} A{% endif %}</span></h3>
-    {% if c['description'] %}<p>{{ c['description'] }}</p>{% endif %}
-    {% if c['readings'] %}
-    <div class="scroll"><table>
-      <thead><tr><th>Test</th><th>Reading</th><th>Limit</th><th>Result</th><th>Notes</th></tr></thead>
-      <tbody>
-      {% for r in c['readings'] %}
-        <tr>
-          <td>{{ r['test_label'] }}</td>
-          <td>{{ '%g'|format(r['value']) }} {{ r['unit'] }}</td>
-          <td>{% if r['limit_value'] is not none %}{{ '≤' if r['limit_comparison'] == 'max' else '≥' }} {{ '%g'|format(r['limit_value']) }} {{ r['unit'] }}{% if r['limit_verified'] == 0 %} (unverified){% endif %}{% else %}&mdash;{% endif %}</td>
-          <td>{{ result_badge(r['result']) }}</td>
-          <td>{{ r['notes'] or '' }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-    {% else %}<p class="muted">No readings recorded.</p>{% endif %}
+    <div class="report-section-heading">
+
+      <div>
+        <p class="eyebrow">AT A GLANCE</p>
+        <h2 id="report-summary-heading">
+          Inspection summary
+        </h2>
+      </div>
+
+    </div>
+
+    <div class="report-summary-grid">
+
+      <article class="report-summary-card">
+        <span class="report-summary-label">Passed</span>
+        <strong>{{ summary['pass'] }}</strong>
+        <span class="report-summary-caption">
+          Readings within recorded limit
+        </span>
+      </article>
+
+      <article class="report-summary-card">
+        <span class="report-summary-label">Flagged</span>
+        <strong>{{ summary['flag'] }}</strong>
+        <span class="report-summary-caption">
+          Readings outside recorded limit
+        </span>
+      </article>
+
+      <article class="report-summary-card">
+        <span class="report-summary-label">Unchecked</span>
+        <strong>{{ summary['unchecked'] }}</strong>
+        <span class="report-summary-caption">
+          No matching limit on file
+        </span>
+      </article>
+
+      <article class="report-summary-card">
+        <span class="report-summary-label">Open defects</span>
+        <strong>{{ summary['open_defects'] }}</strong>
+        <span class="report-summary-caption">
+          Outstanding recorded findings
+        </span>
+      </article>
+
+    </div>
+
+    {% if summary['unverified_limits'] %}
+
+      <p class="report-caution">
+        <strong>Unverified limits:</strong>
+
+        Some readings were checked against limit values that have
+        not been marked as verified against the applicable standard.
+      </p>
+
+    {% endif %}
+
+    {% if summary['unchecked'] %}
+
+      <p class="report-caution">
+        <strong>Unchecked readings:</strong>
+
+        {{ summary['unchecked'] }} reading(s) had no matching
+        limit on file and were not checked.
+      </p>
+
+    {% endif %}
+
   </section>
-  {% else %}
-  <p class="muted">No circuits recorded.</p>
-  {% endfor %}
 
-  <h2>Defects</h2>
-  {% if defects %}
-  <div class="scroll"><table>
-    <thead><tr><th>Defect</th><th>Circuit</th><th>Severity</th><th>Status</th></tr></thead>
-    <tbody>
-    {% for d in defects %}
-      <tr>
-        <td>{{ d['description'] }}</td><td>{{ d['circuit_name'] or 'General' }}</td>
-        <td>{{ d['severity']|capitalize }}</td>
-        <td>{% if d['status'] == 'open' %}Open{% else %}Resolved {{ d['resolved_at']|localtime("%d %b %Y") }}{% endif %}</td>
-      </tr>
+  <!-- JOB DETAILS -->
+
+  <section
+    class="report-section"
+    aria-labelledby="report-details-heading">
+
+    <div class="report-section-heading">
+
+      <div>
+        <p class="eyebrow">RECORD INFORMATION</p>
+        <h2 id="report-details-heading">Job details</h2>
+      </div>
+
+    </div>
+
+    <dl class="report-details-grid">
+
+      <div>
+        <dt>Client</dt>
+        <dd>{{ job['client_display'] }}</dd>
+      </div>
+
+      <div>
+        <dt>Site address</dt>
+        <dd>{{ job['site_address'] }}</dd>
+      </div>
+
+      <div>
+        <dt>Recorded by</dt>
+        <dd>{{ job['electrician_display'] }}</dd>
+      </div>
+
+      <div>
+        <dt>Record status</dt>
+        <dd>{{ labels[job['status']] }}</dd>
+      </div>
+
+      {% if job['client_phone_display'] %}
+        <div>
+          <dt>Client phone</dt>
+          <dd>{{ job['client_phone_display'] }}</dd>
+        </div>
+      {% endif %}
+
+      {% if job['client_email_display'] %}
+        <div>
+          <dt>Client email</dt>
+          <dd>{{ job['client_email_display'] }}</dd>
+        </div>
+      {% endif %}
+
+      <div>
+        <dt>Created</dt>
+        <dd>{{ job['created_at']|localtime('%d %b %Y, %H:%M') }}</dd>
+      </div>
+
+      {% if job['status'] == 'reported' %}
+        <div>
+          <dt>Finalized</dt>
+          <dd>{{ job['updated_at']|localtime('%d %b %Y, %H:%M') }}</dd>
+        </div>
+      {% endif %}
+
+    </dl>
+
+  </section>
+
+  <!-- CIRCUITS AND READINGS -->
+
+  <section
+    class="report-section"
+    aria-labelledby="report-circuits-heading">
+
+    <div class="report-section-heading">
+
+      <div>
+        <p class="eyebrow">TEST RESULTS</p>
+        <h2 id="report-circuits-heading">
+          Circuits and readings
+        </h2>
+      </div>
+
+      <span class="report-section-count">
+        {{ circuits|length }} circuits
+      </span>
+
+    </div>
+
+    {% for c in circuits %}
+
+      <section class="report-circuit avoid-break">
+
+        <header class="report-circuit__header">
+
+          <div>
+            <p class="report-circuit__eyebrow">
+              CIRCUIT {{ loop.index }}
+            </p>
+
+            <h3>{{ c['name'] }}</h3>
+          </div>
+
+          <span class="report-protection">
+
+            {{ c['protection_type'] or 'Protection not recorded' }}
+
+            {% if c['protection_rating_a'] %}
+              · {{ c['protection_rating_a'] }} A
+            {% endif %}
+
+          </span>
+
+        </header>
+
+        {% if c['description'] %}
+
+          <p class="report-circuit__description">
+            {{ c['description'] }}
+          </p>
+
+        {% endif %}
+
+        {% if c['readings'] %}
+
+          <div class="report-table-wrap">
+
+            <table class="report-table">
+
+              <thead>
+                <tr>
+                  <th scope="col">Test</th>
+                  <th scope="col">Reading</th>
+                  <th scope="col">Recorded limit</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Notes</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                {% for r in c['readings'] %}
+
+                  <tr>
+
+                    <td>{{ r['test_label'] }}</td>
+
+                    <td class="reading-value">
+                      {{ '%g'|format(r['value']) }} {{ r['unit'] }}
+                    </td>
+
+                    <td>
+
+                      {% if r['limit_value'] is not none %}
+
+                        {{ '≤' if r['limit_comparison'] == 'max' else '≥' }}
+
+                        {{ '%g'|format(r['limit_value']) }}
+                        {{ r['unit'] }}
+
+                        {% if r['limit_verified'] == 0 %}
+                          <span class="unverified-note">
+                            Unverified
+                          </span>
+                        {% endif %}
+
+                      {% else %}
+
+                        <span class="muted">
+                          No matching limit
+                        </span>
+
+                      {% endif %}
+
+                    </td>
+
+                    <td>
+                      {{ result_badge(r['result']) }}
+                    </td>
+
+                    <td>
+                      {{ r['notes'] or '—' }}
+                    </td>
+
+                  </tr>
+
+                {% endfor %}
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+        {% else %}
+
+          <p class="report-empty-note">
+            No readings recorded for this circuit.
+          </p>
+
+        {% endif %}
+
+      </section>
+
+    {% else %}
+
+      <p class="report-empty-note">
+        No circuits recorded.
+      </p>
+
     {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="muted">No defects recorded.</p>{% endif %}
 
-  <p class="muted">Times are shown in South African local time (UTC+2).</p>
+  </section>
+
+  <!-- DEFECTS -->
+
+  <section
+    class="report-section"
+    aria-labelledby="report-defects-heading">
+
+    <div class="report-section-heading">
+
+      <div>
+        <p class="eyebrow">RECORDED FINDINGS</p>
+        <h2 id="report-defects-heading">Defects</h2>
+      </div>
+
+      <span class="report-section-count">
+        {{ defects|length }} recorded
+      </span>
+
+    </div>
+
+    {% if defects %}
+
+      <div class="report-defect-list">
+
+        {% for d in defects %}
+
+          <article class="report-defect avoid-break">
+
+            <div class="report-defect__topline">
+
+              <span class="severity-badge severity-badge--{{ d['severity'] }}">
+                {{ d['severity']|capitalize }} severity
+              </span>
+
+              {% if d['status'] == 'open' %}
+
+                <span class="defect-state defect-state--open">
+                  Open
+                </span>
+
+              {% else %}
+
+                <span class="defect-state defect-state--resolved">
+                  Resolved
+                </span>
+
+              {% endif %}
+
+            </div>
+
+            <h3>{{ d['description'] }}</h3>
+
+            <p>
+              Circuit:
+              <strong>
+                {{ d['circuit_name'] or 'General installation' }}
+              </strong>
+
+              {% if d['status'] == 'resolved' and d['resolved_at'] %}
+                <span>
+                  · Resolved
+                  {{ d['resolved_at']|localtime('%d %b %Y') }}
+                </span>
+              {% endif %}
+            </p>
+
+          </article>
+
+        {% endfor %}
+
+      </div>
+
+    {% else %}
+
+      <p class="report-empty-note">
+        No defects recorded.
+      </p>
+
+    {% endif %}
+
+  </section>
+
+  <!-- OCUMENT FOOTER -->
+
+  <footer class="report-footer">
+
+    <p>
+      Times are shown in South African local time (UTC+2).
+    </p>
+
+    <p>
+      Muriel Field · Inspection record · Job #{{ job['id'] }}
+    </p>
+
+  </footer>
+
 </article>
+
 {% endblock %}
