@@ -9,6 +9,7 @@
       rel="stylesheet"
       href="{{ url_for('static', filename='style.css') }}"
     />
+    {% block page_styles %}{% endblock %}
   </head>
   <body>
     <header class="topbar noprint">

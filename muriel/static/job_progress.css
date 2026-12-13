@@ -1,0 +1,177 @@
+/* job workflow progress indicator */
+
+.job-progress {
+  margin: 1.25rem 0 1.6rem;
+  padding: 1.1rem 1.2rem 1rem;
+  border: 1px solid #dfe6ed;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(25 47 70 / 4%);
+}
+
+.job-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.job-progress-header h2 {
+  margin: 0;
+  color: #1b3045;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+
+.progress-position {
+  flex: 0 0 auto;
+  color: #718194;
+  font-size: 0.76rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* progress track */
+
+.progress-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 1.1rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-step {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42rem;
+  text-align: center;
+}
+
+/* connecting lines */
+
+.progress-step:not(:last-child)::after {
+  position: absolute;
+  z-index: 0;
+  top: 16px;
+  right: calc(-50% + 18px);
+  left: calc(50% + 18px);
+  height: 2px;
+  background: #e1e7ed;
+  content: "";
+}
+
+/* completed connecting lines */
+
+.progress-step.is-complete:not(:last-child)::after {
+  background: #72b58a;
+}
+
+/* number circles */
+
+.progress-marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1.5px solid #d6dee6;
+  border-radius: 50%;
+  background: #f5f7f9;
+  color: #7c8997;
+  font-size: 0.8rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* completed stages */
+
+.progress-step.is-complete .progress-marker {
+  border-color: #25804a;
+  background: #25804a;
+  color: #fff;
+}
+
+/* current stage */
+
+.progress-step.is-current .progress-marker {
+  border: 2px solid #1769a8;
+  background: #eaf3fb;
+  color: #145b91;
+  box-shadow: 0 0 0 4px rgb(23 105 168 / 10%);
+}
+
+/* stage labels */
+
+.progress-label {
+  max-width: 7rem;
+  color: #8995a1;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.progress-step.is-complete .progress-label {
+  color: #47765a;
+}
+
+.progress-step.is-current .progress-label {
+  color: #174f7b;
+  font-weight: 750;
+}
+
+/* explanatory text */
+
+.job-progress-description {
+  margin: 0.85rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid #edf0f3;
+  color: #718092;
+  font-size: 0.82rem;
+}
+
+/* mobile layout */
+
+@media (max-width: 520px) {
+  .job-progress {
+    padding: 0.95rem 0.75rem 0.85rem;
+  }
+
+  .progress-steps {
+    margin-top: 1rem;
+  }
+
+  .progress-marker {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .progress-step:not(:last-child)::after {
+    top: 14px;
+    right: calc(-50% + 16px);
+    left: calc(50% + 16px);
+  }
+
+  .progress-label {
+    max-width: 4.8rem;
+    font-size: 0.68rem;
+  }
+
+  .job-progress-description {
+    font-size: 0.76rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-marker {
+    transition: none;
+  }
+}
