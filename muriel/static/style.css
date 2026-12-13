@@ -1044,3 +1044,21 @@ main:has(.dashboard-page) {
     transition: none;
   }
 }
+
+/* report: draft badge and plain-text summary line */
+.report-draft-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #b64b43;
+  border-radius: 4px;
+  color: #b64b43;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.report-summary-line {
+  margin: 0 0 0.8rem;
+  font-size: 0.82rem;
+  color: #4a4a4a;
+}

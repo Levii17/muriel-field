@@ -38,6 +38,10 @@
       <span class="report-document-type">
         INSPECTION RECORD
       </span>
+
+      {% if job['status'] != 'reported' %}
+        <span class="report-draft-badge">DRAFT</span>
+      {% endif %}
     </div>
 
     <h1>{{ job['title'] }}</h1>
@@ -91,6 +95,11 @@
       </div>
 
     </div>
+
+    <p class="report-summary-line">
+      Readings: {{ summary['pass'] }} pass, {{ summary['flag'] }} flagged, {{ summary['unchecked'] }} unchecked.
+      Open defects: {{ summary['open_defects'] }}
+    </p>
 
     <div class="report-summary-grid">
 
@@ -313,7 +322,7 @@
 
                         {% if r['limit_verified'] == 0 %}
                           <span class="unverified-note">
-                            Unverified
+                            (unverified)
                           </span>
                         {% endif %}
 
@@ -446,7 +455,7 @@
 
   </section>
 
-  <!-- OCUMENT FOOTER -->
+  <!-- DOCUMENT FOOTER -->
 
   <footer class="report-footer">
 
