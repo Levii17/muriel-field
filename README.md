@@ -1,125 +1,33 @@
-# muriel Field
+# Muriel Field
+#### Video Demo:  [<URL HERE>](https://www.youtube.com/watch?v=UODOOOpIjp4)
+#### Description:
 
-a small web app for electricians. it keeps job records in one place: clients, jobs,
-circuits, test readings and defects. it then produces a readable inspection report.
+Muriel Field is a lightweight web application built with Flask, Jinja, SQLite, and vanilla JavaScript for electricians to keep job records in one place. Rather than juggling paper notes or spreadsheets, a user can manage clients, create jobs, log circuits, record electrical test readings, track defects, and generate a clean, printable inspection record. Importantly, Muriel Field records and flags information—it does not certify installations. all generated outputs are explicitly labelled as inspection records rather than certificates of compliance, and no regulatory limit values are hard-coded into the software. instead, electricians enter limit values directly from their applicable wiring standard along with the exact source reference.
 
-muriel field records & flags information. it doesn't certify anything.
-reports are labelled as inspection records, not certificates of compliance. limit values are never built in: you enter one from the applicable standard, with its source.
+to run the project locally, create and activate a virtual environment, install dependencies from `requirements.txt`, export a `SECRET_KEY`, initialize the database with `flask --app muriel init-db`, and start the development server with `flask --app muriel run --debug`. when serving over HTTPS, set `MURIEL_SECURE_COOKIES=1`. necause the app ships with no built-in limits, test readings recorded without a matching rule are saved as `unchecked`. users add limits one at a time via the CLI (`flask --app muriel add-limit`), specifying the test type, optional protection type and rating, threshold value, and standard source. new limits start as unverified and trigger a notice on reports until checked and created with `--verified`.
 
-**stack:** flask + jinja, sqlite, vanilla javascript (live reading check only).
+### Project Structure
 
-## run it
+the repository is organized into documentation, application modules, templates, static assets, and automated tests:
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt**
-export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-flask --app muriel init-db
-flask --app muriel run --debug
-```
+* **`muriel/__init__.py`**: contains the Flask application factory, configuration loading, custom HTTP error pages, and a local-time template filter.
+* **`muriel/schema.sql`**: defines all SQLite tables, `CHECK` constraints, composite foreign keys, and database triggers, serving as the single source of truth for data integrity.
+* **`muriel/db.py`**: manages per-request SQLite database connections and ensures foreign key enforcement is switched on for every connection.
+* **`muriel/security.py`**: generates and validates CSRF tokens across all state-changing `POST` requests.
+* **`muriel/auth.py`**: implements user registration (with password hashing via `werkzeug.security`), login with session reset, logout, and the `login_required` decorator.
+* **`muriel/guards.py`**: provides user-scoped ownership lookups (`job_is_editable`, `refuse_if_locked`) so routes cannot read or mutate another user's records or modify finalized jobs.
+* **`muriel/limits.py`**: handles limit-value matching and determines whether a test reading passes, flags, or remains unchecked.
+* **`muriel/clients.py`, `jobs.py`, `circuits.py`, `defects.py`**: implement the web routes and JSON preview endpoint (`/api/jobs/<id>/circuits/<cid>/check`) for managing clients, job lifecycle stages, circuits, readings, defects, and printable inspection reports.
+* **`muriel/cli.py`**: registers custom Flask CLI commands (`init-db`, `add-limit`, and `list-limits`).
+* **`muriel/templates/` & `muriel/static/`**: contain the Jinja HTML templates, CSS styling, and minimal vanilla JavaScript used solely for live reading checks in the browser.
+* **`tests/test_schema.py` & `tests/test_app.py`**: automated `pytest` suites testing SQLite triggers and constraints directly, alongside end-to-end route tests covering workflows, cross-user isolation, job locking, CSRF protection, and limit checks.
+* **`docs/notes.md` & `docs/project-brief.md`**: document architectural decisions, reasoning, and the original project scope.
 
-open http://127.0.0.1:5000, register, add a client, create a job.
+### Design Choices & Trade-offs
 
-serving over HTTPS: also set `MURIEL_SECURE_COOKIES=1`.
+several deliberate architectural choices prioritize data integrity, auditability, and safety over convenience:
 
-### adding limit values
-
-the app ships with **no** limits. readings for a circuit with no matching limit are saved as `unchecked`. add limits from the standard, one at a time:
-
-```bash
-flask --app muriel add-limit --test-type earth_loop_impedance \
-  --protection-type "MCB B" --rating 20 --value <value> \
-  --source "<standard, edition, clause or table>"
-flask --app muriel list-limits
-```
-
-new limits start **unverified**. Check the value against the standard, then add `--verified` when you create it. reports show a note whenever a reading used an unverified limit. omit `--protection-type` or `--rating` for a limit that applies to any.
-
-### tests
-
-```bash
-python -m pytest
-```
-
-`tests/test_schema.py` talks to SQLite directly and proves the database enforces its own rules. `tests/test_app.py` goes through the routes: the whole flow, cross-user access, locking, CSRF, the reading checks.
-
-# layout
-
-```
-docs/
-    notes.md     decisions and rules, with the reasoning
-    project-brief.md
-muriel/
-    __init__.py   app factory, config, error pages, local-time filter
-    schema.sql    tables, CHECKs and triggers (the source of truth for the data rules)
-    db.py         one connection per request, foreign keys switched on
-    security.py   CSRF token
-    auth.py       register, login, logout, login_required
-    guards.py     ownership lookups, job_is_editable, refuse_if_locked
-    limits.py     limit lookup and the pass/flag calculation
-    clients.py  jobs.py  circuits.py  defects.py   the routes
-    cli.py        init-db, add-limit, list-limits
-    templates/
-    static/
-tests/
-README.md
-requirements.txt
-```
-
-## routes
-
-all routes except register & login require a logged-in user. every route below that takes a job id, looks the job up by id **&&** the logged-in user, so another user's job is a 404.
-circuits, readings & defects are then looked up through that job.
-routes marked 🔒 also call `refuse_if_locked(job)` and do nothing on a finalized job.
-
-| method    | path                                    | what it does                                                 |
-| --------- | --------------------------------------- | ------------------------------------------------------------ |
-| GET, POST | `/register`                             | create an account (password hashed) and log in               |
-| GET, POST | `/login`                                | log in                                                       |
-| POST      | `/logout`                               | clear the session                                            |
-| GET       | `/`                                     | dashboard: my jobs, status, open defect count                |
-| GET, POST | `/clients/`                             | list clients; add a client                                   |
-| GET, POST | `/clients/<id>/edit`                    | edit a client (finalized jobs keeps their snapshot)          |
-| GET, POST | `/jobs/new`                             | create a job: the chosen client must belong to me            |
-| GET       | `/jobs/<id>`                            | job page: circuits, readings, defects                        |
-| POST      | `/jobs/<id>/edit` 🔒                    | edit title, site, client                                     |
-| POST      | `/jobs/<id>/delete` 🔒                  | delete an unfinalized job                                    |
-| POST      | `/jobs/<id>/advance`                    | move to the next stage; the browser sends no status          |
-| GET       | `/jobs/<id>/report`                     | printable inspection record                                  |
-| POST      | `/jobs/<id>/circuits` 🔒                | add a circuit                                                |
-| POST      | `/jobs/<id>/circuits/<cid>/edit` 🔒     | edit a circuit                                               |
-| POST      | `/jobs/<id>/circuits/<cid>/delete` 🔒   | delete a circuit and its readings                            |
-| POST      | `/jobs/<id>/circuits/<cid>/readings` 🔒 | record a reading; the server decides pass, flag or unchecked |
-| POST      | `/jobs/<id>/readings/<rid>/delete` 🔒   | delete a reading (typo correction)                           |
-| GET       | `/api/jobs/<id>/circuits/<cid>/check`   | json preview of a reading's result; saves nothing            |
-| POST      | `/jobs/<id>/defects` 🔒                 | log a defect (general, or on a circuit of this job)          |
-| POST      | `/jobs/<id>/defects/<did>/resolve` 🔒   | mark resolved (sets `resolved_at`)                           |
-| POST      | `/jobs/<id>/defects/<did>/reopen` 🔒    | reopen (clears `resolved_at`)                                |
-| POST      | `/jobs/<id>/defects/<did>/delete` 🔒    | delete a defect                                              |
-
-## design choices
-
-each of these have a fuller explanation in `/docs/notes.md`.
-
-- **why every table is scoped to a user:** ownership lives on `clients` & `jobs`; everything else is reached through a job. composite foreign keys make the database refuse cross-user links as a second line of defense.
-- **why the server decides pass or flag:** the browser only previews, through the same python function.
-- **why readings store a copy of the limit:** so editing or deleting a limit later never changes an old report.
-- **why `flag` and not `fail`:** the app doesn't certify anything.
-- **why status only moves forward, and the browser never sends it:** stage order is enforced by a trigger & by the advance route reading the stored status.
-- **why a `reported` job is locked, in the app & in the database:** the report is the frozen record. `job_is_editable` gives a friendly message; the triggers catch anything a route misses.
-- **why client & electrician details are copied onto the job when it's reported:** same idea as the limit snapshot: later edits to a client must not rewrite the finished report.
-- **why `test_types` is seed data:** readings keep the limit and its direction, not the unit or label, so editing a unit would change what old readings mean.
-
-## security basics in this app
-
-passwords hashed with `werkzeug.security`; session reset on login; CSRF token on every POST; parameterized SQL only; HttpOnly & SameSite cookies; every query scoped to the logged-in user; limit values and results validate on the server.
-
-## non-goals
-
-offline mode or syncing, multiple user roles, multi-company support, photo uploads, digital signatures, payments, mobile apps, and **account (user) deletion**.
-
-additionally: materials and costs, PDF export.
-
-## known limits
-
-no login rate limiting. no password reset. clients can't be deleted. readings can't be edited, only deleted & re-entered while the job is active.
+1. **Snapshot immutability over live references**: when a reading is recorded, the database stores a copy of the active limit value and comparison direction rather than relying solely on a live foreign key. similarly, when a job advances to `reported`, client and electrician details are copied onto the job record. editing a client or updating a limit later will never rewrite historical inspection reports.
+2. **Database-enforced invariants**: every table is scoped to a user through `clients` and `jobs`, backed by composite foreign keys and SQLite triggers. even if an application route had a bug, the database refuses cross-user links, blocks backward status transitions, and prevents edits once a job is `reported`.
+3. **Server-side evaluation and "flag" terminology**: while vanilla JavaScript previews reading results live as the electrician types, the server runs the authoritative Python calculation upon submission. results use `flag` instead of `fail` to reflect that the tool assists human judgment rather than issuing legal certifications.
+4. **Intentional scope boundaries**: to keep the system reliable and focused, features like multi-company roles, offline sync, PDF generation, account deletion, password resets, and inline reading edits (readings are deleted and re-entered while active) were deliberately excluded.
