@@ -1,5 +1,5 @@
 # Muriel Field
-#### Video Demo:  [<URL HERE>](https://www.youtube.com/watch?v=UODOOOpIjp4)
+#### Video Demo: [Watch the demo](https://www.youtube.com/watch?v=UODOOOpIjp4)
 #### Description:
 
 Muriel Field is a lightweight web application built with Flask, Jinja, SQLite, and vanilla JavaScript for electricians to keep job records in one place. Rather than juggling paper notes or spreadsheets, a user can manage clients, create jobs, log circuits, record electrical test readings, track defects, and generate a clean, printable inspection record. Importantly, Muriel Field records and flags information—it does not certify installations. all generated outputs are explicitly labelled as inspection records rather than certificates of compliance, and no regulatory limit values are hard-coded into the software. instead, electricians enter limit values directly from their applicable wiring standard along with the exact source reference.
